@@ -22,8 +22,8 @@ const accounts = require('./lib/accounts');
 const QuestionGenerator = require('./lib/questionGenerator');
 
 const PORT = process.env.PORT || 3000;
-const QUESTION_TIME_MS = 15000;
-const REVEAL_TIME_MS = 5000;
+const QUESTION_TIME_MS = 30000;
+const REVEAL_TIME_MS = 6000;
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
@@ -133,7 +133,7 @@ io.on('connection', (socket) => {
     if (!nickname) return;
     if (phase !== 'question' || !currentQuestion || questionId !== currentQuestion.id) return;
     if (answersThisRound.has(nickname)) return;
-    if (typeof choice !== 'number' || choice < 0 || choice > 3) return;
+    if (typeof choice !== 'number' || choice < 0 || choice >= currentQuestion.choices.length) return;
 
     answersThisRound.set(nickname, { choice, answeredAt: Date.now() });
     socket.emit('answer-ack', { choice });

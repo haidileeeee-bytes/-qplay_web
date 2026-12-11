@@ -108,11 +108,11 @@ main {
   transition: width 0.25s linear;
 }
 
-#question-text { font-size: 1.4rem; margin: 0 0 24px; line-height: 1.4; }
+#question-text { font-size: 1.15rem; margin: 0 0 24px; line-height: 1.6; }
 
 .choices {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 12px;
 }
 .choice-btn {
