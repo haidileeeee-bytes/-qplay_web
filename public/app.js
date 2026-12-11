@@ -205,7 +205,11 @@ resetLeaderboardBtn.addEventListener('click', () => {
 
 // --- 탭 전환 ---
 const tabButtons = document.querySelectorAll('.tab-btn');
-const tabPanels = { trivia: document.getElementById('trivia-panel'), gomoku: document.getElementById('gomoku-panel') };
+const tabPanels = {
+  trivia: document.getElementById('trivia-panel'),
+  gomoku: document.getElementById('gomoku-panel'),
+  whiteboard: document.getElementById('whiteboard-panel'),
+};
 
 tabButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -213,6 +217,7 @@ tabButtons.forEach((btn) => {
     btn.classList.add('active');
     const tab = btn.dataset.tab;
     Object.entries(tabPanels).forEach(([name, panel]) => panel.classList.toggle('hidden', name !== tab));
+    if (tab === 'whiteboard') loadWhiteboardOnce();
   });
 });
 
@@ -299,3 +304,108 @@ socket.on('gomoku:opponent-left', () => {
   gomokuBoardEl.classList.add('hidden');
   resetGomokuUi();
 });
+
+// --- 화이트보드 ---
+const wbCanvas = document.getElementById('wb-canvas');
+const wbCtx = wbCanvas.getContext('2d');
+const wbColorBtns = document.querySelectorAll('.wb-color');
+const wbEraserBtns = document.querySelectorAll('.wb-tool-btn[data-eraser]');
+const wbClearBtn = document.getElementById('wb-clear-btn');
+
+const PEN_SIZE = 4;
+let wbColor = '#1a1a1a';
+let wbSize = PEN_SIZE;
+let wbDrawing = false;
+let wbLast = null;
+let wbLoaded = false;
+
+function wbFillWhite() {
+  wbCtx.fillStyle = '#ffffff';
+  wbCtx.fillRect(0, 0, wbCanvas.width, wbCanvas.height);
+}
+wbFillWhite();
+
+function drawWbSegment({ x0, y0, x1, y1, color, size }) {
+  wbCtx.strokeStyle = color;
+  wbCtx.fillStyle = color;
+  wbCtx.lineWidth = size;
+  wbCtx.lineCap = 'round';
+  wbCtx.lineJoin = 'round';
+  if (x0 !== x1 || y0 !== y1) {
+    wbCtx.beginPath();
+    wbCtx.moveTo(x0, y0);
+    wbCtx.lineTo(x1, y1);
+    wbCtx.stroke();
+  }
+  wbCtx.beginPath();
+  wbCtx.arc(x1, y1, size / 2, 0, Math.PI * 2);
+  wbCtx.fill();
+}
+
+function loadWhiteboardOnce() {
+  if (wbLoaded) return;
+  wbLoaded = true;
+  socket.emit('whiteboard:join', {}, (res) => {
+    if (!res || !res.history) return;
+    wbFillWhite();
+    res.history.forEach(drawWbSegment);
+  });
+}
+
+function getWbPos(e) {
+  const rect = wbCanvas.getBoundingClientRect();
+  const scaleX = wbCanvas.width / rect.width;
+  const scaleY = wbCanvas.height / rect.height;
+  return { x: (e.clientX - rect.left) * scaleX, y: (e.clientY - rect.top) * scaleY };
+}
+
+function wbEmitAndDraw(x0, y0, x1, y1) {
+  const seg = { x0, y0, x1, y1, color: wbColor, size: wbSize };
+  drawWbSegment(seg);
+  socket.emit('whiteboard:segment', seg);
+}
+
+wbCanvas.addEventListener('pointerdown', (e) => {
+  wbDrawing = true;
+  wbLast = getWbPos(e);
+  wbEmitAndDraw(wbLast.x, wbLast.y, wbLast.x, wbLast.y);
+});
+
+wbCanvas.addEventListener('pointermove', (e) => {
+  if (!wbDrawing) return;
+  const pos = getWbPos(e);
+  wbEmitAndDraw(wbLast.x, wbLast.y, pos.x, pos.y);
+  wbLast = pos;
+});
+
+['pointerup', 'pointerleave', 'pointercancel'].forEach((evt) => {
+  wbCanvas.addEventListener(evt, () => { wbDrawing = false; });
+});
+
+wbColorBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    wbColor = btn.dataset.color;
+    wbSize = PEN_SIZE;
+    wbColorBtns.forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    wbEraserBtns.forEach((b) => b.classList.remove('active'));
+  });
+});
+
+wbEraserBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    wbColor = '#ffffff';
+    wbSize = Number(btn.dataset.eraser);
+    wbEraserBtns.forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    wbColorBtns.forEach((b) => b.classList.remove('active'));
+  });
+});
+
+wbClearBtn.addEventListener('click', () => {
+  if (!confirm('화이트보드를 전부 지울까요?')) return;
+  socket.emit('whiteboard:clear');
+});
+
+socket.on('whiteboard:segment', (seg) => drawWbSegment(seg));
+socket.on('whiteboard:clear', () => wbFillWhite());

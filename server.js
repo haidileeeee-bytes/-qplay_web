@@ -21,10 +21,14 @@ const { Server } = require('socket.io');
 const accounts = require('./lib/accounts');
 const QuestionGenerator = require('./lib/questionGenerator');
 const GomokuManager = require('./lib/gomoku');
+const WhiteboardManager = require('./lib/whiteboard');
 
 const PORT = process.env.PORT || 3000;
 const QUESTION_TIME_MS = 30000;
 const REVEAL_TIME_MS = 6000;
+const WB_WIDTH = 900;
+const WB_HEIGHT = 500;
+const WB_MAX_SIZE = 60;
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
@@ -34,6 +38,7 @@ const io = new Server(server);
 
 const questionGenerator = new QuestionGenerator();
 const gomoku = new GomokuManager();
+const whiteboard = new WhiteboardManager();
 
 // nickname -> score (메모리, accounts.json에도 미러링)
 const scores = new Map();
@@ -172,6 +177,37 @@ io.on('connection', (socket) => {
   socket.on('gomoku:move', (data) => {
     if (!socket.data.nickname) return;
     gomoku.move(socket, data);
+  });
+
+  socket.on('whiteboard:join', (_data, cb) => {
+    if (typeof cb === 'function') cb({ history: whiteboard.getHistory() });
+  });
+
+  socket.on('whiteboard:segment', (seg) => {
+    if (!socket.data.nickname) return;
+    if (!seg || typeof seg !== 'object') return;
+    const { x0, y0, x1, y1, color, size } = seg;
+    if (![x0, y0, x1, y1].every((n) => typeof n === 'number' && Number.isFinite(n))) return;
+    if (typeof color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(color)) return;
+    if (typeof size !== 'number' || size <= 0) return;
+
+    const clamp = (v, max) => Math.max(0, Math.min(max, v));
+    const clean = {
+      x0: clamp(x0, WB_WIDTH),
+      y0: clamp(y0, WB_HEIGHT),
+      x1: clamp(x1, WB_WIDTH),
+      y1: clamp(y1, WB_HEIGHT),
+      color,
+      size: Math.min(size, WB_MAX_SIZE),
+    };
+    whiteboard.addSegment(clean);
+    socket.broadcast.emit('whiteboard:segment', clean);
+  });
+
+  socket.on('whiteboard:clear', () => {
+    if (!socket.data.nickname) return;
+    whiteboard.clear();
+    io.emit('whiteboard:clear');
   });
 
   socket.on('disconnect', () => {
