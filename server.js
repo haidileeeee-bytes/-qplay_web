@@ -139,6 +139,16 @@ io.on('connection', (socket) => {
     socket.emit('answer-ack', { choice });
   });
 
+  socket.on('reset-leaderboard', () => {
+    const by = socket.data.nickname || '익명';
+    for (const nickname of scores.keys()) {
+      scores.set(nickname, 0);
+      accounts.setScore(nickname, 0);
+    }
+    io.emit('leaderboard', leaderboard());
+    io.emit('system-message', { text: `${by}님이 랭킹을 초기화했습니다.` });
+  });
+
   socket.on('chat', (text) => {
     const nickname = socket.data.nickname;
     if (!nickname) return;

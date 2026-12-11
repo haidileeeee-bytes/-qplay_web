@@ -25,6 +25,7 @@
     <div class="me">👤 <span id="me-nickname"></span> · <span id="me-score">0</span>점</div>
     <div class="phase-label" id="phase-label">대기 중...</div>
   </header>
+  <div id="chat-feed" class="chat-feed"></div>
 
   <main>
     <section class="question-area">
@@ -36,15 +37,19 @@
     </section>
 
     <aside class="leaderboard">
-      <h3>🏆 실시간 랭킹</h3>
+      <div class="leaderboard-head">
+        <h3>🏆 실시간 랭킹</h3>
+        <button id="reset-leaderboard-btn" title="모든 참가자의 점수를 0으로 초기화합니다">랭킹 초기화</button>
+      </div>
       <ol id="leaderboard-list"></ol>
     </aside>
   </main>
 
   <div class="chat-bar">
-    <input id="chat-input" type="text" maxlength="60" placeholder="채팅 입력 후 Enter" autocomplete="off" />
+    <div class="chat-bar-inner">
+      <input id="chat-input" type="text" maxlength="60" placeholder="채팅 입력 후 Enter" autocomplete="off" />
+    </div>
   </div>
-  <div id="chat-toasts" class="chat-toasts"></div>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>

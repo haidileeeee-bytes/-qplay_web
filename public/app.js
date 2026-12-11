@@ -17,7 +17,8 @@ const choicesEl = document.getElementById('choices');
 const feedbackEl = document.getElementById('feedback');
 const leaderboardList = document.getElementById('leaderboard-list');
 const chatInput = document.getElementById('chat-input');
-const chatToasts = document.getElementById('chat-toasts');
+const chatFeed = document.getElementById('chat-feed');
+const resetLeaderboardBtn = document.getElementById('reset-leaderboard-btn');
 
 let myNickname = '';
 let myScore = 0;
@@ -157,63 +158,45 @@ function updateLeaderboard(list) {
   leaderboardList.innerHTML = '';
   list.forEach((entry, idx) => {
     const li = document.createElement('li');
-    li.dataset.nickname = entry.nickname;
     if (entry.nickname === myNickname) {
       li.classList.add('me-row');
       myScore = entry.score;
       meScore.textContent = myScore;
     }
-    li.innerHTML = `<span>${idx + 1}. ${entry.nickname}</span><span>${entry.score}점</span>`;
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = `${idx + 1}. ${entry.nickname}`;
+    const scoreSpan = document.createElement('span');
+    scoreSpan.textContent = `${entry.score}점`;
+    li.appendChild(nameSpan);
+    li.appendChild(scoreSpan);
     leaderboardList.appendChild(li);
   });
-  // 채팅 말풍선이 떠 있던 중 랭킹이 다시 그려져도 유지되도록 복원
-  activeBubbles.forEach((bubble, nickname) => attachBubbleDom(nickname, bubble.text));
 }
 
-// --- 채팅: 저장 없이 2초간 표시, 사용자별 말풍선 ---
-const activeBubbles = new Map(); // nickname -> { text, timeoutId }
+socket.on('leaderboard', updateLeaderboard);
 
-function attachBubbleDom(nickname, text) {
-  const li = leaderboardList.querySelector(`li[data-nickname="${CSS.escape(nickname)}"]`);
-  if (!li) return false;
-  let bubble = li.querySelector('.chat-bubble');
-  if (!bubble) {
-    bubble = document.createElement('span');
-    bubble.className = 'chat-bubble';
-    li.appendChild(bubble);
-  }
-  bubble.textContent = text;
-  return true;
+// --- 채팅: 저장 없이 헤더 아래에 2초만 표시 ---
+function addChatFeedItem(contentEl) {
+  chatFeed.appendChild(contentEl);
+  setTimeout(() => contentEl.remove(), 2000);
 }
 
-function showToast(nickname, text) {
-  const toast = document.createElement('div');
-  toast.className = 'chat-toast';
-  toast.innerHTML = `<b>${nickname}</b>${text}`;
-  chatToasts.appendChild(toast);
-  setTimeout(() => toast.remove(), 2000);
-}
+socket.on('chat', ({ nickname, text }) => {
+  const item = document.createElement('div');
+  item.className = 'chat-feed-item';
+  const b = document.createElement('b');
+  b.textContent = nickname;
+  item.appendChild(b);
+  item.appendChild(document.createTextNode(text));
+  addChatFeedItem(item);
+});
 
-function handleChatMessage(nickname, text) {
-  const existing = activeBubbles.get(nickname);
-  if (existing) clearTimeout(existing.timeoutId);
-
-  const attached = attachBubbleDom(nickname, text);
-  if (!attached) showToast(nickname, text);
-
-  const timeoutId = setTimeout(() => {
-    const li = leaderboardList.querySelector(`li[data-nickname="${CSS.escape(nickname)}"]`);
-    if (li) {
-      const bubble = li.querySelector('.chat-bubble');
-      if (bubble) bubble.remove();
-    }
-    activeBubbles.delete(nickname);
-  }, 2000);
-
-  activeBubbles.set(nickname, { text, timeoutId });
-}
-
-socket.on('chat', ({ nickname, text }) => handleChatMessage(nickname, text));
+socket.on('system-message', ({ text }) => {
+  const item = document.createElement('div');
+  item.className = 'chat-feed-item';
+  item.textContent = `🔔 ${text}`;
+  addChatFeedItem(item);
+});
 
 chatInput.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
@@ -221,4 +204,9 @@ chatInput.addEventListener('keydown', (e) => {
   if (!text) return;
   socket.emit('chat', text);
   chatInput.value = '';
+});
+
+resetLeaderboardBtn.addEventListener('click', () => {
+  if (!confirm('정말 모든 참가자의 점수를 0으로 초기화할까요?')) return;
+  socket.emit('reset-leaderboard');
 });
