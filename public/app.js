@@ -7,8 +7,6 @@ const passwordInput = document.getElementById('password-input');
 const loginBtn = document.getElementById('login-btn');
 const loginError = document.getElementById('login-error');
 
-const meNickname = document.getElementById('me-nickname');
-const meScore = document.getElementById('me-score');
 const phaseLabel = document.getElementById('phase-label');
 const categoryEl = document.getElementById('category');
 const timerBar = document.getElementById('timer-bar');
@@ -21,7 +19,6 @@ const chatFeed = document.getElementById('chat-feed');
 const resetLeaderboardBtn = document.getElementById('reset-leaderboard-btn');
 
 let myNickname = '';
-let myScore = 0;
 let currentQuestionId = null;
 let hasAnswered = false;
 let selectedChoice = null;
@@ -47,7 +44,6 @@ function doLogin() {
     myNickname = res.nickname;
     loginScreen.classList.add('hidden');
     gameScreen.classList.remove('hidden');
-    meNickname.textContent = myNickname;
     updateLeaderboard(res.leaderboard);
 
     if (res.question) {
@@ -140,8 +136,6 @@ socket.on('reveal', (data) => {
     if (myResult.correct) {
       feedbackEl.textContent = `정답입니다! +${myResult.points}점`;
       feedbackEl.className = 'feedback correct';
-      myScore += myResult.points;
-      meScore.textContent = myScore;
     } else {
       feedbackEl.textContent = '아쉽네요, 오답입니다.';
       feedbackEl.className = 'feedback wrong';
@@ -160,8 +154,6 @@ function updateLeaderboard(list) {
     const li = document.createElement('li');
     if (entry.nickname === myNickname) {
       li.classList.add('me-row');
-      myScore = entry.score;
-      meScore.textContent = myScore;
     }
     const nameSpan = document.createElement('span');
     nameSpan.textContent = `${idx + 1}. ${entry.nickname}`;
@@ -175,10 +167,10 @@ function updateLeaderboard(list) {
 
 socket.on('leaderboard', updateLeaderboard);
 
-// --- 채팅: 저장 없이 헤더 아래에 2초만 표시 ---
+// --- 채팅: 저장 없이 헤더 아래에 4초만 표시 ---
 function addChatFeedItem(contentEl) {
   chatFeed.appendChild(contentEl);
-  setTimeout(() => contentEl.remove(), 2000);
+  setTimeout(() => contentEl.remove(), 4000);
 }
 
 socket.on('chat', ({ nickname, text }) => {

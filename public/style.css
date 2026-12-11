@@ -66,12 +66,11 @@ body {
 
 header {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
   padding: 16px 28px;
   background: rgba(255,255,255,0.03);
 }
-.me { font-weight: bold; }
 .phase-label { color: var(--muted); font-size: 0.9rem; }
 
 main {
