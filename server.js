@@ -139,6 +139,15 @@ io.on('connection', (socket) => {
     socket.emit('answer-ack', { choice });
   });
 
+  socket.on('chat', (text) => {
+    const nickname = socket.data.nickname;
+    if (!nickname) return;
+    if (typeof text !== 'string') return;
+    const trimmed = text.trim().slice(0, 60);
+    if (!trimmed) return;
+    io.emit('chat', { nickname, text: trimmed });
+  });
+
   socket.on('disconnect', () => {
     players.delete(socket.id);
   });

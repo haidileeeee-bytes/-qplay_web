@@ -16,6 +16,8 @@ const questionText = document.getElementById('question-text');
 const choicesEl = document.getElementById('choices');
 const feedbackEl = document.getElementById('feedback');
 const leaderboardList = document.getElementById('leaderboard-list');
+const chatInput = document.getElementById('chat-input');
+const chatToasts = document.getElementById('chat-toasts');
 
 let myNickname = '';
 let myScore = 0;
@@ -155,6 +157,7 @@ function updateLeaderboard(list) {
   leaderboardList.innerHTML = '';
   list.forEach((entry, idx) => {
     const li = document.createElement('li');
+    li.dataset.nickname = entry.nickname;
     if (entry.nickname === myNickname) {
       li.classList.add('me-row');
       myScore = entry.score;
@@ -163,4 +166,59 @@ function updateLeaderboard(list) {
     li.innerHTML = `<span>${idx + 1}. ${entry.nickname}</span><span>${entry.score}점</span>`;
     leaderboardList.appendChild(li);
   });
+  // 채팅 말풍선이 떠 있던 중 랭킹이 다시 그려져도 유지되도록 복원
+  activeBubbles.forEach((bubble, nickname) => attachBubbleDom(nickname, bubble.text));
 }
+
+// --- 채팅: 저장 없이 2초간 표시, 사용자별 말풍선 ---
+const activeBubbles = new Map(); // nickname -> { text, timeoutId }
+
+function attachBubbleDom(nickname, text) {
+  const li = leaderboardList.querySelector(`li[data-nickname="${CSS.escape(nickname)}"]`);
+  if (!li) return false;
+  let bubble = li.querySelector('.chat-bubble');
+  if (!bubble) {
+    bubble = document.createElement('span');
+    bubble.className = 'chat-bubble';
+    li.appendChild(bubble);
+  }
+  bubble.textContent = text;
+  return true;
+}
+
+function showToast(nickname, text) {
+  const toast = document.createElement('div');
+  toast.className = 'chat-toast';
+  toast.innerHTML = `<b>${nickname}</b>${text}`;
+  chatToasts.appendChild(toast);
+  setTimeout(() => toast.remove(), 2000);
+}
+
+function handleChatMessage(nickname, text) {
+  const existing = activeBubbles.get(nickname);
+  if (existing) clearTimeout(existing.timeoutId);
+
+  const attached = attachBubbleDom(nickname, text);
+  if (!attached) showToast(nickname, text);
+
+  const timeoutId = setTimeout(() => {
+    const li = leaderboardList.querySelector(`li[data-nickname="${CSS.escape(nickname)}"]`);
+    if (li) {
+      const bubble = li.querySelector('.chat-bubble');
+      if (bubble) bubble.remove();
+    }
+    activeBubbles.delete(nickname);
+  }, 2000);
+
+  activeBubbles.set(nickname, { text, timeoutId });
+}
+
+socket.on('chat', ({ nickname, text }) => handleChatMessage(nickname, text));
+
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  const text = chatInput.value.trim();
+  if (!text) return;
+  socket.emit('chat', text);
+  chatInput.value = '';
+});
