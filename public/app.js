@@ -210,3 +210,100 @@ resetLeaderboardBtn.addEventListener('click', () => {
   if (!confirm('정말 모든 참가자의 점수를 0으로 초기화할까요?')) return;
   socket.emit('reset-leaderboard');
 });
+
+// --- 탭 전환 ---
+const tabButtons = document.querySelectorAll('.tab-btn');
+const tabPanels = { trivia: document.getElementById('trivia-panel'), gomoku: document.getElementById('gomoku-panel') };
+
+tabButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    tabButtons.forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    Object.entries(tabPanels).forEach(([name, panel]) => panel.classList.toggle('hidden', name !== tab));
+  });
+});
+
+// --- 오목 ---
+const GOMOKU_SIZE = 15;
+const gomokuStatus = document.getElementById('gomoku-status');
+const gomokuQueueBtn = document.getElementById('gomoku-queue-btn');
+const gomokuBoardEl = document.getElementById('gomoku-board');
+
+let gomoku = { gameId: null, color: null, turn: null };
+
+function renderGomokuBoard(board) {
+  gomokuBoardEl.innerHTML = '';
+  for (let y = 0; y < GOMOKU_SIZE; y++) {
+    for (let x = 0; x < GOMOKU_SIZE; x++) {
+      const cell = document.createElement('div');
+      cell.className = 'gomoku-cell';
+      const val = board[y][x];
+      if (val) {
+        const stone = document.createElement('div');
+        stone.className = `stone ${val}`;
+        cell.appendChild(stone);
+      } else {
+        cell.addEventListener('click', () => {
+          if (!gomoku.gameId || gomoku.turn !== gomoku.color) return;
+          socket.emit('gomoku:move', { gameId: gomoku.gameId, x, y });
+        });
+      }
+      gomokuBoardEl.appendChild(cell);
+    }
+  }
+}
+
+function resetGomokuUi() {
+  gomoku = { gameId: null, color: null, turn: null };
+  gomokuQueueBtn.disabled = false;
+  gomokuQueueBtn.classList.remove('hidden');
+  gomokuQueueBtn.textContent = '다시 대전 찾기';
+}
+
+gomokuQueueBtn.addEventListener('click', () => {
+  if (gomoku.gameId) return;
+  gomokuQueueBtn.disabled = true;
+  gomokuStatus.textContent = '상대를 찾는 중...';
+  socket.emit('gomoku:join-queue');
+});
+
+socket.on('gomoku:queued', () => {
+  gomokuStatus.textContent = '상대를 찾는 중... (다른 사람이 들어오면 바로 시작돼요)';
+});
+
+socket.on('gomoku:start', (data) => {
+  gomoku = { gameId: data.gameId, color: data.color, turn: data.turn };
+  gomokuQueueBtn.classList.add('hidden');
+  gomokuBoardEl.classList.remove('hidden');
+  const myColorLabel = data.color === 'black' ? '흑' : '백';
+  gomokuStatus.textContent = `${data.opponent}님과 대전 시작! 당신은 ${myColorLabel}입니다. ${
+    data.turn === data.color ? '당신 차례!' : '상대 차례'
+  }`;
+  renderGomokuBoard(data.board);
+});
+
+socket.on('gomoku:update', (data) => {
+  if (data.gameId && data.gameId !== gomoku.gameId) return;
+  gomoku.turn = data.turn;
+  renderGomokuBoard(data.board);
+  if (data.turn) {
+    gomokuStatus.textContent = data.turn === gomoku.color ? '당신 차례입니다' : '상대 차례입니다';
+  }
+});
+
+socket.on('gomoku:end', (data) => {
+  if (data.winner) {
+    const iWon = data.winner === gomoku.color;
+    gomokuStatus.textContent = iWon ? `🎉 승리했습니다!` : `아쉽네요, ${data.winnerNickname}님이 승리했습니다.`;
+  } else {
+    gomokuStatus.textContent = '무승부입니다!';
+  }
+  resetGomokuUi();
+});
+
+socket.on('gomoku:opponent-left', () => {
+  gomokuStatus.textContent = '상대가 나갔습니다. 다시 상대를 찾아보세요.';
+  gomokuBoardEl.classList.add('hidden');
+  resetGomokuUi();
+});

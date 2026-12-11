@@ -20,6 +20,7 @@ const { Server } = require('socket.io');
 
 const accounts = require('./lib/accounts');
 const QuestionGenerator = require('./lib/questionGenerator');
+const GomokuManager = require('./lib/gomoku');
 
 const PORT = process.env.PORT || 3000;
 const QUESTION_TIME_MS = 30000;
@@ -32,6 +33,7 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 const questionGenerator = new QuestionGenerator();
+const gomoku = new GomokuManager();
 
 // nickname -> score (메모리, accounts.json에도 미러링)
 const scores = new Map();
@@ -158,8 +160,23 @@ io.on('connection', (socket) => {
     io.emit('chat', { nickname, text: trimmed });
   });
 
+  socket.on('gomoku:join-queue', () => {
+    if (!socket.data.nickname) return;
+    gomoku.joinQueue(socket);
+  });
+
+  socket.on('gomoku:leave-queue', () => {
+    gomoku.leaveQueue(socket);
+  });
+
+  socket.on('gomoku:move', (data) => {
+    if (!socket.data.nickname) return;
+    gomoku.move(socket, data);
+  });
+
   socket.on('disconnect', () => {
     players.delete(socket.id);
+    gomoku.disconnect(socket);
   });
 });
 
